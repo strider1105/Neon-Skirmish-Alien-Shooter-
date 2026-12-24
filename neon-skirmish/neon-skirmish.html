@@ -67,7 +67,6 @@ function move(e,dx,dy,fly){const nx=clamp(e.x+dx,e.r,AW-e.r);if(fly||!inWall(nx,
 function sees(a,b){const n=Math.ceil(dist(a,b)/20);for(let i=1;i<n;i++)if(inWall(a.x+(b.x-a.x)*i/n,a.y+(b.y-a.y)*i/n,3))return false;return true}
 function burst(x,y,col,n){for(let i=0;i<n;i++){const a=rnd(0,7),s=rnd(40,260);parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,t:rnd(.2,.6),col})}}
 
-// stages repeat: fight, parkour, puzzle
 function setStage(n){stage=n;level=Math.floor(n/3);kind=['fight','parkour','puzzle'][n%3];
  bots=[];shots=[];parts=[];plats=[];crates=[];pads=[];walls=[];bombs=[];barrels=[];lasers=[];saws=[];keysLeft=[];tiles=[];seq=null;portal=null;banner=2.2;
  me.air=me.dash=0;mouse.down=false;paintGround();
@@ -76,7 +75,6 @@ function setStage(n){stage=n;level=Math.floor(n/3);kind=['fight','parkour','puzz
  if(kind==='parkour')parkour();
  if(kind==='puzzle')[memory,boxes,lights,hunt][level%4]()}
 
-// more cover and barrels every level, spaced so there is always a way through
 function cover(){const fits=(x,y,w,h)=>walls.every(([a,b,c,d])=>x>a+c+64||a>x+w+64||y>b+d+64||b>y+h+64);
  const add=(n,size,type)=>{for(let t=0,made=0;made<n&&walls.length<17&&t<300;t++){const[w,h]=size(),x=rnd(70,AW-70-w),y=rnd(165,AH-185-h);if(fits(x,y,w,h)){walls.push([x,y,w,h,type,Math.random()]);made++}}};
  const block=()=>{const t=rnd(100,170),u=rnd(70,105);return Math.random()<.5?[t,u]:[u,t]};
@@ -92,7 +90,6 @@ function spawn(){const n=Math.min(16,3+level*2);
   const hp=(type==='tank'?170:type==='blade'?55:45)*(1+level*.35);
   bots.push({x,y,type,r:type==='tank'?25:17,hp,max:hp,a:1.57,cd:rnd(1,2),side:Math.random()<.5?-1:1,flash:0,spawn:.8,leg:rnd(0,6)})}}
 
-// three courses that take turns; lasers and moving or crumbling ground increase with the level
 const COURSES=[
  [[130,690],[350,690],[530,690],[710,690],[910,690],[910,510],[910,330],[910,150],[730,150],[570,150],[390,150],[160,150]],
  [[130,130],[130,300],[130,480],[130,660],[310,660],[490,660],[490,480],[490,300],[490,120],[670,120],[850,120],[850,300],[850,480],[850,660],[1060,660]],
@@ -130,7 +127,6 @@ function explode(x,y,r,d){burst(x,y,'#ff9f43',40);burst(x,y,'#ffe66d',20);shake=
 const CARD=(n,t,take)=>({n,t,take});
 function reward(){state='reward';
  const fresh=WEAPONS.map((w,i)=>i).filter(i=>!owned.includes(i));
- // the first reward is always a gun, later ones are any new weapon
  const pool=owned.length<2?[1,2,3]:fresh,id=pool[Math.floor(Math.random()*pool.length)];
  const cards=[id===undefined?CARD('Weapon upgrade','+20% damage',()=>boosts*=1.2):CARD(WEAPONS[id].name,WEAPONS[id].info,()=>{owned.push(id);if(WEAPONS[id].ammo)ammo[id]=WEAPONS[id].ammo;weapon=id;buildBar()}),
   CARD('Medkit','Full health and +15 max health',()=>{maxHp+=15;me.hp=maxHp}),
@@ -187,7 +183,6 @@ function update(dt){
  const len=Math.max(1,Math.hypot(dx,dy)),sp=me.dash>0?720:air()?270:WEAPONS[weapon].melee?290:245;
  move(me,dx/len*sp*dt,dy/len*sp*dt,air());
  if(air()){me.air-=dt;
-  // landing inside a wall: slide out of the nearest side
   if(me.air<=0)for(const[a,b,w,h]of walls)if(me.x>a-me.r&&me.x<a+w+me.r&&me.y>b-me.r&&me.y<b+h+me.r){
    const out=[[me.x-(a-me.r),a-me.r,null],[a+w+me.r-me.x,a+w+me.r,null],[me.y-(b-me.r),null,b-me.r],[b+h+me.r-me.y,null,b+h+me.r]].sort((p,q)=>p[0]-q[0])[0];
    if(out[1]!==null)me.x=out[1];else me.y=out[2]}}
@@ -265,25 +260,19 @@ function update(dt){
 function circle(x,y,r,col){g.fillStyle=col;g.beginPath();g.arc(x,y,r,0,7);g.fill()}
 function oval(x,y,rx,ry,col,rot){g.fillStyle=col;g.beginPath();g.ellipse(x,y,rx,ry,rot||0,0,7);g.fill()}
 const rect=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x,y,w,h)};
-// a repeatable random number, so scenery does not jitter between frames
 const hash=n=>{const v=Math.sin(n*127.1)*43758.5453;return v-Math.floor(v)};
 
-// the street is painted once, then copied each frame
 const ground=document.createElement('canvas');ground.width=AW;ground.height=AH;
 function paintGround(){const c=ground.getContext('2d'),R=(a,b)=>a+Math.random()*(b-a);
  const fill=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h)};
  const spot=(x,y,r,a,b)=>{const q=c.createRadialGradient(x,y,0,x,y,r);q.addColorStop(0,a);q.addColorStop(1,b);c.fillStyle=q;c.fillRect(x-r,y-r,r*2,r*2)};
  const grain=n=>{for(let i=0;i<n;i++){const v=R(20,110)|0;fill(R(0,AW),R(0,AH),R(1,3),R(1,3),`rgba(${v},${v},${v},.35)`)}};
  fill(0,0,AW,AH,'#4a4844');
- // paving slabs
- for(let x=0;x<AW;x+=60)for(let y=0;y<AH;y+=60){fill(x+1,y+1,58,58,`rgba(${R(70,100)|0},${R(68,94)|0},${R(64,88)|0},.5)`)}
- // two crossing roads with kerbs and lane paint
- fill(0,282,AW,236,'#8b877e');fill(482,0,236,AH,'#8b877e');fill(0,292,AW,216,'#2c2d30');fill(492,0,216,AH,'#2c2d30');
+ for(let x=0;x<AW;x+=60)for(let y=0;y<AH;y+=60){fill(x+1,y+1,58,58,`rgba(${R(70,100)|0},${R(68,94)|0},${R(64,88)|0},.5)`)} fill(0,282,AW,236,'#8b877e');fill(482,0,236,AH,'#8b877e');fill(0,292,AW,216,'#2c2d30');fill(492,0,216,AH,'#2c2d30');
  for(let x=10;x<AW;x+=70)if(x<440||x>730)fill(x,397,38,5,'#b59a3c');
  for(let y=10;y<AH;y+=70)if(y<240||y>530)fill(597,y,5,38,'#b59a3c');
  for(let i=0;i<9;i++){fill(498+i*23,264,12,26,'#a9a79f');fill(498+i*23,510,12,26,'#a9a79f');fill(464,298+i*23,26,12,'#a9a79f');fill(710,298+i*23,26,12,'#a9a79f')}
  grain(9000);
- // scorch marks, cracks and rubble
  for(let i=0;i<16;i++)spot(R(0,AW),R(0,AH),R(30,90),'rgba(8,6,4,.75)','rgba(8,6,4,0)');
  c.strokeStyle='rgba(10,10,10,.6)';
  for(let i=0;i<34;i++){let x=R(0,AW),y=R(0,AH),a=R(0,7);c.lineWidth=R(1,2.5);c.beginPath();c.moveTo(x,y);for(let j=0;j<6;j++){a+=R(-.8,.8);x+=Math.cos(a)*R(8,22);y+=Math.sin(a)*R(8,22);c.lineTo(x,y)}c.stroke()}
@@ -291,7 +280,6 @@ function paintGround(){const c=ground.getContext('2d'),R=(a,b)=>a+Math.random()*
  spot(AW/2,AH/2,760,'rgba(0,0,0,0)','rgba(0,0,0,.55)')}
 
 function fire(x,y,size,seed){g.save();
- // smoke drifts up and to the side
  for(let i=0;i<4;i++){const k=(clock*.35+hash(seed+i)+i/4)%1;g.globalAlpha=(1-k)*.35;oval(x+k*size*2.4+Math.sin(k*5+seed)*4,y-k*size*3.2,size*(.4+k),size*(.4+k),'#17151a')}
  g.globalCompositeOperation='lighter';
  const q=g.createRadialGradient(x,y,0,x,y,size*2.6);q.addColorStop(0,'rgba(255,120,20,.3)');q.addColorStop(1,'rgba(255,60,0,0)');g.globalAlpha=1;oval(x,y,size*2.6,size*2.6,q);
@@ -303,9 +291,7 @@ function building(x,y,w,h,seed,edge){
  rect(x+10,y+12,w,h,'#0007');
  rect(x,y,w,h,['#6e655c','#7b5446','#59616b','#77705f'][seed*4|0]);
  rect(x+5,y+5,w-10,h-10,['#45413d','#4a3730','#3a3f47','#48443a'][seed*4|0]);
- // lit windows along the front face
  for(let i=8;i<w-10;i+=16)rect(x+i,y+h-4,8,3,hash(seed+i)>.5?'#ffb34d':'#1a1c22');
- // roof vents, a water tank and a blown-out hole
  if(w>60&&h>60){rect(x+10,y+10,22,16,'#8a8d90');rect(x+13,y+13,16,10,'#55585c');
   oval(x+w-22,y+h-24,11,11,'#2b2d30');oval(x+w-22,y+h-24,7,7,'#74777c');
   if(!edge){oval(x+w*.55,y+h*.42,w*.2,h*.17,'#121012',seed*3);
@@ -322,7 +308,6 @@ function car(x,y,w,h,seed){const flat=w>h,L=Math.max(w,h),W=Math.min(w,h),burnt=
  oval(L*.3,W*.12,9,7,'#141110');rect(L/2-9,-W*.36,4,6,'#ffe9a8');rect(-L/2+4,W*.2,4,6,'#ff4040');
  g.restore();
  if(burnt)fire(x+w*.6,y+h*.45,15,seed*50)}
-
 function ship(x,y,w,h,seed){const cx=x+w/2,cy=y+h/2,tilt=(seed-.5)*.9;
  oval(cx-12,cy+10,w*.66,h*.62,'#14100dcc');
  for(let i=0;i<10;i++){const a=hash(seed+i)*6.28;rect(cx+Math.cos(a)*w*.6,cy+Math.sin(a)*h*.6,9,5,'#6d7580')}
@@ -342,7 +327,6 @@ function obstacle(w){const[x,y,a,b,type,seed=hash(w[0]+w[1])]=w;
  if(a>60&&b>60)fire(x+a*.55,y+b*.42,Math.min(a,b)*.2,seed*99);else if(seed>.4)fire(x+a*.5,y+b*.5,11,seed*99)}
 
 function stroke(pts,w,col){g.strokeStyle=col;g.lineWidth=w;g.lineCap='round';g.lineJoin='round';g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.stroke()}
-// drawn facing right, then rotated to the aim direction
 function soldier(z){const w=WEAPONS[weapon],walking=keys.w||keys.a||keys.s||keys.d||touch.move,step=walking&&!z?Math.sin(clock*14)*8:0;
  oval(me.x,me.y+7,19,14,'#0008');
  g.save();g.translate(me.x,me.y-z);g.scale(1+z/110,1+z/110);g.rotate(me.a);
@@ -379,7 +363,6 @@ function draw(){
  g.setTransform(d,0,0,d,0,0);g.fillStyle='#0d0f1a';g.fillRect(0,0,innerWidth,innerHeight);
  shake*=.85;g.setTransform(d*scale,0,0,d*scale,(-ox*scale+rnd(-shake,shake))*d,(-oy*scale+rnd(-shake,shake))*d);
  g.drawImage(ground,0,0);
- // parkour crosses the rooftops, high above burning streets
  if(kind==='parkour'){rect(0,0,AW,AH,'#1a0500b8');for(let i=0;i<26;i++)fire((i*173+60)%AW,(i*297+90)%AH,13+i%4*4,i*5)}
  g.strokeStyle='#4de1ff';g.lineWidth=3;g.strokeRect(0,0,AW,AH);
  for(const p of plats){if(p.gone>0)continue;const j=p.fall?rnd(-3,3):0;
@@ -427,8 +410,6 @@ cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);
  else{mouse.down=true;mouse.x=e.clientX;mouse.y=e.clientY}});
 cv.addEventListener('pointermove',e=>{if(e.pointerType==='touch'){for(const t of[touch.move,touch.fire])if(t&&t.id===e.pointerId){t.x=e.clientX;t.y=e.clientY}}else{mouse.x=e.clientX;mouse.y=e.clientY}});
 for(const ev of['pointerup','pointercancel'])cv.addEventListener(ev,e=>{if(e.pointerType!=='touch')mouse.down=false;for(const k of['move','fire'])if(touch[k]&&touch[k].id===e.pointerId)touch[k]=null});
-
-// keep the current stage if the page is updated
 window.claude?.hot?.snapshot(()=>me&&me.hp>0?{stage,score,hp:me.hp,owned,weapon,armor,maxHp,boosts}:{});
 function boot(d){if(d&&d.hp>0){start();if(d.owned){owned=d.owned;weapon=d.weapon;armor=d.armor;maxHp=d.maxHp;boosts=d.boosts;buildBar()}me.hp=d.hp;score=d.score;setStage(d.stage);show('Paused','Resume')}}
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data);
